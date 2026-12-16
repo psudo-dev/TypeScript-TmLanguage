@@ -83,13 +83,13 @@ variables:
   possiblyType: \s*([^<>\(\)\{\}]|\<([^<>]|\<([^<>]|\<[^<>]+\>)+\>)+\>|\([^\(\)]+\)|\{[^\{\}]+\})+
   typeparamertStartOfArrow: ''
   arrowLookup: |-
-    # sure shot arrow functions even if => is on new line
+    (?x)# sure shot arrow functions even if => is on new line
     (
       {{typeParameters}}?
       [(]\s*({{inlineComment}}\s*)*
       (
         ([)]\s*:) |                                                                                       # ():
-        ((\.\.\.\s*)?{{identifier}}\s*:)                                                                  # [(]param: | [(]...param:
+        ((\.\.\.\s*)?{{identifier}}\s*(?:\?\s*)?:)                                                                  # [(]param: | [(]...param:
       )
     ) |
     {{typeparamertStartOfArrow}}
@@ -2711,6 +2711,7 @@ repository:
 
   template:
     patterns:
+    - include: '#template-raw'
     - include: '#template-call'
     - contentName: string.template.ts
       begin: '({{identifier}})?(`)'
@@ -2723,6 +2724,25 @@ repository:
       patterns:
        - include: '#template-substitution-element'
        - include: '#string-character-escape'
+
+  # String.raw`...` : backslashes are not escape sequences here, but a backslash
+  # still prevents the following character (e.g. ` or $) from terminating the
+  # template or starting a substitution.
+  template-raw:
+    contentName: string.template.ts
+    begin: '{{startOfIdentifier}}(String)\s*(\.)\s*(raw)\s*(`)'
+    beginCaptures:
+      '1': { name: support.class.builtin.ts }
+      '2': { name: punctuation.accessor.ts }
+      '3': { name: entity.name.function.tagged-template.ts }
+      '4': { name: string.template.ts punctuation.definition.string.template.begin.ts }
+    end: '`'
+    endCaptures:
+      '0': { name: string.template.ts punctuation.definition.string.template.end.ts}
+    patterns:
+    - include: '#template-substitution-element'
+    # consume the backslash and the next character without scoping it as an escape
+    - match: \\(.|$)
 
   template-call:
     patterns:
@@ -2927,7 +2947,7 @@ repository:
 
   directives:
     name: comment.line.triple-slash.directive.ts
-    begin: ^(///)\s*(?=<(reference|amd-dependency|amd-module)(\s+(path|types|no-default-lib|lib|name|resolution-mode)\s*=\s*({{quotedStrings}}))+\s*/>\s*$)
+    begin: ^(///)\s*(?=<(reference|amd-dependency|amd-module)(\s+(path|types|no-default-lib|lib|name|resolution-mode|preserve)\s*=\s*({{quotedStrings}}))+\s*/>\s*$)
     beginCaptures:
       '1': { name: punctuation.definition.comment.ts }
     end: (?=$)
@@ -2942,7 +2962,7 @@ repository:
         '0': { name: punctuation.definition.tag.directive.ts }
       patterns:
       - name: entity.other.attribute-name.directive.ts
-        match: 'path|types|no-default-lib|lib|name|resolution-mode'
+        match: 'path|types|no-default-lib|lib|name|resolution-mode|preserve'
       - name: keyword.operator.assignment.ts
         match: '='
       - include: '#string'
@@ -2956,7 +2976,7 @@ repository:
         (?x)
         ((@)(?:access|api))
         \s+
-        (private|protected|public)
+        (private|protected|package|public)
         \b
       captures:
         '1': { name: storage.type.class.jsdoc }
